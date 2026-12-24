@@ -7,22 +7,29 @@ import { calculateCampaignMetrics } from './reporting.js';
 import { defaultStorePaths, loadCampaignState, saveCampaignState } from './store.js';
 import { GmailProvider } from './providers/gmail.js';
 import { type DiscoveryTarget } from './discovery.js';
+import { buildGoogleAuthUrl, exchangeGoogleCodeForToken, refreshGoogleAccessToken } from './google/auth.js';
 
 function printUsage(): void {
   console.log([
     'Velrix Investor Autopilot',
     '',
     'Commands:',
-    '  discover           Find investor candidates from public sources',
-    '  plan <input-file>   Build a ranked investor plan',
-    '  run <input-file>    Generate campaign state and save it locally',
-    '  drafts <input-file> Show personalized drafts without saving',
+    '  discover             Find investor candidates from public sources',
+    '  plan <input-file>    Build a ranked investor plan',
+    '  run <input-file>     Generate campaign state and save it locally',
+    '  drafts <input-file>  Show personalized drafts without saving',
+    '  gmail-auth-url       Print the Google OAuth authorization URL',
+    '  gmail-exchange <code> Exchange an OAuth code for tokens',
     '',
     'Supported input formats: .json, .jsonl, .csv',
     'Default local state path: .velrix/state.json',
     '',
     'Discovery env vars:',
-    '  VELRIX_THESIS, VELRIX_STAGE, VELRIX_GEO, VELRIX_CHECK, VELRIX_KEYWORDS'
+    '  VELRIX_THESIS, VELRIX_STAGE, VELRIX_GEO, VELRIX_CHECK, VELRIX_KEYWORDS',
+    '',
+    'Google env vars:',
+    '  GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, GOOGLE_REFRESH_TOKEN, GOOGLE_ACCESS_TOKEN',
+    '  VELRIX_ALLOW_SEND=true to allow live Gmail sending'
   ].join('\n'));
 }
 
@@ -48,6 +55,37 @@ function buildDiscoveryTargetFromEnv(): DiscoveryTarget {
   };
 }
 
+function googleConfig(): { clientId: string; clientSecret: string; redirectUri: string; scopes: string[] } {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI?.trim();
+
+  if (!clientId || !clientSecret || !redirectUri) {
+    throw new Error('Google OAuth env vars missing. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI.');
+  }
+
+  return {
+    clientId,
+    clientSecret,
+    redirectUri,
+    scopes: ['https://www.googleapis.com/auth/gmail.send', 'https://www.googleapis.com/auth/gmail.compose']
+  };
+}
+
+async function gmailAccessToken(): Promise<string> {
+  const directToken = process.env.GOOGLE_ACCESS_TOKEN?.trim();
+  if (directToken) return directToken;
+
+  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
+  if (!refreshToken) {
+    throw new Error('No Gmail access token configured. Set GOOGLE_ACCESS_TOKEN or GOOGLE_REFRESH_TOKEN.');
+  }
+
+  const config = googleConfig();
+  const tokenSet = await refreshGoogleAccessToken(config.clientId, config.clientSecret, refreshToken);
+  return tokenSet.access_token;
+}
+
 export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   const command = argv[0] ?? 'plan';
   const inputPath = getInputPath(argv.slice(1)) ?? 'data/investors.json';
@@ -57,6 +95,22 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
 
   if (command === '--help' || command === '-h' || command === 'help') {
     printUsage();
+    return;
+  }
+
+  if (command === 'gmail-auth-url') {
+    const authUrl = buildGoogleAuthUrl(googleConfig(), crypto.randomUUID());
+    console.log(authUrl);
+    return;
+  }
+
+  if (command === 'gmail-exchange') {
+    const code = argv[1] ?? argv.find((arg) => arg.startsWith('code='))?.split('=')[1] ?? '';
+    if (!code) {
+      throw new Error('Missing authorization code. Usage: gmail-exchange <code>');
+    }
+    const tokenSet = await exchangeGoogleCodeForToken(googleConfig(), code);
+    console.log(JSON.stringify(tokenSet, null, 2));
     return;
   }
 
@@ -92,7 +146,11 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     await saveCampaignState(paths.statePath, state);
     const persisted = await loadCampaignState(paths.statePath);
     const metrics = calculateCampaignMetrics(persisted);
-    const gmail = new GmailProvider(false);
+    const gmail = new GmailProvider({
+      allowSend: process.env.VELRIX_ALLOW_SEND === 'true',
+      userId: process.env.GOOGLE_USER_ID?.trim() || undefined,
+      getAccessToken: gmailAccessToken
+    });
 
     const preview = persisted.records.slice(0, 3).map(async (record) => {
       if (!record.investor.email || !record.draft) return null;

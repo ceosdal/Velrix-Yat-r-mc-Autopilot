@@ -54,6 +54,7 @@ npm run drafts
 npm run run
 npm run gmail-auth-url
 npm run gmail-exchange -- <authorization_code>
+npm run check
 ```
 
 The default investor file is `data/investors.sample.json`. You can also override it with `INVESTOR_DATA_PATH`.

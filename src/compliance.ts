@@ -12,6 +12,48 @@ export interface RecipientSignals {
   publicRole?: boolean;
 }
 
+export interface RecipientAllowlist {
+  emails: string[];
+  domains: string[];
+  sources: string[];
+}
+
+function normalizeList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => (typeof item === 'string' ? item.trim().toLowerCase() : ''))
+    .filter(Boolean);
+}
+
+function normalizeEmail(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+function normalizeDomain(value: string): string {
+  return value.trim().toLowerCase().replace(/^@/, '');
+}
+
+export function defaultRecipientAllowlist(): RecipientAllowlist {
+  return {
+    emails: [],
+    domains: [],
+    sources: []
+  };
+}
+
+export function normalizeRecipientAllowlist(input: unknown): RecipientAllowlist {
+  if (typeof input !== 'object' || input === null) {
+    return defaultRecipientAllowlist();
+  }
+
+  const record = input as Record<string, unknown>;
+  return {
+    emails: normalizeList(record.emails),
+    domains: normalizeList(record.domains),
+    sources: normalizeList(record.sources)
+  };
+}
+
 export function checkRecipientEligibility(input: RecipientSignals): ComplianceCheck {
   const reasons: string[] = [];
   let allowed = true;
@@ -41,6 +83,38 @@ export function checkRecipientEligibility(input: RecipientSignals): ComplianceCh
   }
 
   return { allowed, reasons };
+}
+
+export function checkRecipientAllowlist(input: RecipientSignals, allowlist: RecipientAllowlist): ComplianceCheck {
+  const email = input.email?.trim().toLowerCase() ?? '';
+  if (!email) {
+    return {
+      allowed: false,
+      reasons: ['No email address available.']
+    };
+  }
+
+  const emailDomain = email.split('@')[1]?.trim().toLowerCase() ?? '';
+  const source = input.source?.trim().toLowerCase() ?? '';
+  const allowlistedEmails = allowlist.emails.map(normalizeEmail);
+  const allowlistedDomains = allowlist.domains.map(normalizeDomain);
+  const allowlistedSources = allowlist.sources.map(normalizeDomain);
+
+  if (
+    allowlistedEmails.includes(email) ||
+    (emailDomain && allowlistedDomains.includes(emailDomain)) ||
+    (source && allowlistedSources.includes(source))
+  ) {
+    return {
+      allowed: true,
+      reasons: ['Recipient matches the allowlist.']
+    };
+  }
+
+  return {
+    allowed: false,
+    reasons: ['Recipient is not on the allowlist.']
+  };
 }
 
 export function redactSensitiveNotes(notes: string): string {

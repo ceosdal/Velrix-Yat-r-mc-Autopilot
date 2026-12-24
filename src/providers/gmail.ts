@@ -1,31 +1,47 @@
-import { randomUUID } from 'node:crypto';
+import { createGmailDraft, sendGmailMessage } from '../google/gmail.js';
+import type { EmailMessage, SendResult } from '../email.js';
 
-export interface EmailMessage {
-  to: string;
-  subject: string;
-  body: string;
-  cc?: string[];
-  bcc?: string[];
-}
-
-export interface SendResult {
-  provider: 'gmail';
-  id: string;
-  status: 'draft' | 'sent';
-  message: string;
+export interface GmailProviderOptions {
+  allowSend?: boolean;
+  userId?: string;
+  getAccessToken?: () => Promise<string> | string;
 }
 
 export class GmailProvider {
-  constructor(private readonly allowSend = false) {}
+  private readonly allowSend: boolean;
+  private readonly userId?: string;
+  private readonly getAccessToken?: () => Promise<string> | string;
+
+  constructor(options: GmailProviderOptions = {}) {
+    this.allowSend = options.allowSend ?? false;
+    this.userId = options.userId;
+    this.getAccessToken = options.getAccessToken;
+  }
+
+  private async resolveAccessToken(): Promise<string | null> {
+    if (!this.getAccessToken) return null;
+    const token = await this.getAccessToken();
+    return token.trim() ? token : null;
+  }
 
   async createDraft(message: EmailMessage): Promise<SendResult> {
-    const id = `draft_${randomUUID()}`;
-    return {
-      provider: 'gmail',
-      id,
-      status: 'draft',
-      message: `Draft prepared for ${message.to}`
-    };
+    const token = await this.resolveAccessToken();
+    if (!token) {
+      return {
+        provider: 'gmail',
+        id: `draft_${crypto.randomUUID()}`,
+        status: 'draft',
+        message: `Draft prepared for ${message.to}`
+      };
+    }
+
+    return createGmailDraft(
+      {
+        accessToken: token,
+        userId: this.userId
+      },
+      message
+    );
   }
 
   async send(message: EmailMessage): Promise<SendResult> {
@@ -38,11 +54,17 @@ export class GmailProvider {
       };
     }
 
-    return {
-      provider: 'gmail',
-      id: `sent_${randomUUID()}`,
-      status: 'sent',
-      message: `Message sent to ${message.to}`
-    };
+    const token = await this.resolveAccessToken();
+    if (!token) {
+      throw new Error('Gmail send requested but no Google access token is configured.');
+    }
+
+    return sendGmailMessage(
+      {
+        accessToken: token,
+        userId: this.userId
+      },
+      message
+    );
   }
 }

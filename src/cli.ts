@@ -4,12 +4,21 @@ import path from 'node:path';
 import { loadInvestorProfiles } from './importers.js';
 import { buildCampaignPlan, buildCampaignState } from './engine.js';
 import { runDiscovery } from './discovery-runner.js';
+import {
+  checkRecipientAllowlist,
+  checkRecipientEligibility,
+  defaultRecipientAllowlist,
+  normalizeRecipientAllowlist,
+  type RecipientAllowlist
+} from './compliance.js';
 import { calculateCampaignMetrics } from './reporting.js';
 import { defaultStorePaths, loadCampaignState, saveCampaignState } from './store.js';
 import { defaultDbPaths, loadDatabase, recordAuditEvent, saveDatabase, setCampaignState } from './db.js';
 import { GmailProvider } from './providers/gmail.js';
 import { type DiscoveryTarget } from './discovery.js';
 import { buildGoogleAuthUrl, exchangeGoogleCodeForToken, refreshGoogleAccessToken } from './google/auth.js';
+import { classifySendDecision, defaultSendPolicy } from './policy.js';
+import { readJsonFile, toIsoDate } from './utils.js';
 
 function printUsage(): void {
   console.log([
@@ -30,10 +39,14 @@ function printUsage(): void {
     'Discovery env vars:',
     '  VELRIX_THESIS, VELRIX_STAGE, VELRIX_GEO, VELRIX_CHECK, VELRIX_KEYWORDS',
     '',
+    'Safe send env vars:',
+    '  VELRIX_ALLOW_SEND=true enables live Gmail sending only for allowlisted recipients',
+    '  VELRIX_ALLOWLIST_PATH=data/send-allowlist.sample.json',
+    '  VELRIX_MAX_AUTO_SENDS_PER_DAY=20',
+    '',
     'Google env vars:',
     '  GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, GOOGLE_REFRESH_TOKEN, GOOGLE_ACCESS_TOKEN',
-    '  GOOGLE_USER_ID=me',
-    '  VELRIX_ALLOW_SEND=true to allow live Gmail sending'
+    '  GOOGLE_USER_ID=me'
   ].join('\n'));
 }
 
@@ -47,6 +60,11 @@ function parseList(value: string | undefined, fallback: string[]): string[] {
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+function parsePositiveInteger(value: string | undefined, fallback: number): number {
+  const parsed = Number.parseInt(value ?? '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function buildDiscoveryTargetFromEnv(): DiscoveryTarget {
@@ -88,6 +106,16 @@ async function gmailAccessToken(): Promise<string> {
   const config = googleConfig();
   const tokenSet = await refreshGoogleAccessToken(config.clientId, config.clientSecret, refreshToken);
   return tokenSet.access_token;
+}
+
+async function loadSendAllowlist(): Promise<RecipientAllowlist> {
+  const allowlistPath = process.env.VELRIX_ALLOWLIST_PATH?.trim() || 'data/send-allowlist.sample.json';
+  const raw = await readJsonFile<unknown>(allowlistPath, defaultRecipientAllowlist());
+  return normalizeRecipientAllowlist(raw);
+}
+
+function currentDayKey(input = new Date()): string {
+  return input.toISOString().slice(0, 10);
 }
 
 export async function runCli(argv = process.argv.slice(2)): Promise<void> {
@@ -164,22 +192,81 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
 
     const persisted = await loadCampaignState(paths.statePath);
     const metrics = calculateCampaignMetrics(persisted);
+    const allowlist = await loadSendAllowlist();
     const googleUserId = process.env.GOOGLE_USER_ID?.trim();
+    const allowLiveSend = process.env.VELRIX_ALLOW_SEND === 'true';
+    const dailyCap = parsePositiveInteger(process.env.VELRIX_MAX_AUTO_SENDS_PER_DAY, defaultSendPolicy.dailySendCap);
+    const todayKey = currentDayKey();
+    let sentToday = db.auditLog.filter((event) => event.type === 'send' && event.createdAt.startsWith(todayKey)).length;
+
     const gmail = new GmailProvider({
-      allowSend: process.env.VELRIX_ALLOW_SEND === 'true',
+      allowSend: true,
       ...(googleUserId ? { userId: googleUserId } : {}),
       getAccessToken: gmailAccessToken
     });
 
-    const processedDeliveries: Array<{ investorName: string; result: { id: string; status: 'draft' | 'sent' } }> = [];
-    for (const record of persisted.records.slice(0, 3)) {
+    type DeliverySummary = {
+      investorName: string;
+      mode: 'send' | 'draft';
+      reason: string;
+      result: {
+        id: string;
+        status: 'draft' | 'sent';
+      };
+    };
+
+    const processedDeliveries: DeliverySummary[] = [];
+
+    for (const record of persisted.records.slice(0, dailyCap)) {
       if (!record.investor.email || !record.draft) continue;
 
-      const result = await gmail.send({
-        to: record.investor.email,
-        subject: record.draft.subject,
-        body: record.draft.body
-      });
+      const recipientSignals = {
+        email: record.investor.email,
+        optedOut: false,
+        source: record.investor.source,
+        jurisdiction: record.investor.geography,
+        dataSource: record.investor.source,
+        publicRole: Boolean(record.investor.email || record.investor.website || record.investor.linkedin)
+      };
+
+      const baseEligibility = checkRecipientEligibility(recipientSignals);
+      const allowlistEligibility = baseEligibility.allowed
+        ? checkRecipientAllowlist(recipientSignals, allowlist)
+        : { allowed: false, reasons: [] as string[] };
+      const decision = classifySendDecision(record.score);
+      const autoSendEnabled =
+        allowLiveSend &&
+        decision === 'send' &&
+        baseEligibility.allowed &&
+        allowlistEligibility.allowed &&
+        sentToday < dailyCap;
+
+      const reason = autoSendEnabled
+        ? 'Auto-sent to an allowlisted recipient.'
+        : [
+            ...baseEligibility.reasons,
+            ...allowlistEligibility.reasons,
+            decision === 'send' ? '' : `Policy decision: ${decision}.`,
+            allowLiveSend ? '' : 'Live sending is disabled.'
+          ]
+            .filter(Boolean)
+            .join(' ');
+
+      const result = autoSendEnabled
+        ? await gmail.send({
+            to: record.investor.email,
+            subject: record.draft.subject,
+            body: record.draft.body
+          })
+        : await gmail.createDraft({
+            to: record.investor.email,
+            subject: record.draft.subject,
+            body: record.draft.body
+          });
+
+      if (result.status === 'sent') {
+        sentToday += 1;
+      }
 
       db = recordAuditEvent(db, {
         type: result.status === 'sent' ? 'send' : 'draft',
@@ -188,11 +275,26 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
         details: {
           gmailMessageId: result.id,
           score: record.score,
-          status: result.status
+          status: result.status,
+          decision,
+          autoSendEnabled,
+          dailyCap,
+          sentToday,
+          allowlistPath: process.env.VELRIX_ALLOWLIST_PATH?.trim() || 'data/send-allowlist.sample.json',
+          complianceReasons: [...baseEligibility.reasons, ...allowlistEligibility.reasons],
+          reason
         }
       });
 
-      processedDeliveries.push({ investorName: record.investor.name, result });
+      processedDeliveries.push({
+        investorName: record.investor.name,
+        mode: result.status,
+        reason,
+        result: {
+          id: result.id,
+          status: result.status
+        }
+      });
     }
 
     await saveDatabase(dbPaths.dbPath, db);
@@ -201,6 +303,9 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       statePath: path.resolve(paths.statePath),
       dbPath: path.resolve(dbPaths.dbPath),
       metrics,
+      allowlistPath: process.env.VELRIX_ALLOWLIST_PATH?.trim() || 'data/send-allowlist.sample.json',
+      dailyCap,
+      sentToday,
       deliveries: processedDeliveries,
       state: persisted
     }, null, 2));

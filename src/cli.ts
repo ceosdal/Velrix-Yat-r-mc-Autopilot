@@ -18,7 +18,7 @@ import { GmailProvider } from './providers/gmail.js';
 import { type DiscoveryTarget } from './discovery.js';
 import { buildGoogleAuthUrl, exchangeGoogleCodeForToken, refreshGoogleAccessToken } from './google/auth.js';
 import { classifySendDecision, defaultSendPolicy } from './policy.js';
-import { readJsonFile, toIsoDate } from './utils.js';
+import { readJsonFile } from './utils.js';
 
 function printUsage(): void {
   console.log([

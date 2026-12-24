@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Northstar Ventures",
+    "firm": "Northstar Ventures",
+    "contactName": "Aylin",
+    "email": "aylin@example.com",
+    "linkedin": "https://linkedin.com/in/aylin-investor",
+    "website": "https://northstar.example",
+    "thesisTags": ["AI", "B2B", "workflow", "enterprise software"],
+    "stage": "seed",
+    "geography": "Europe",
+    "checkSize": "250k-500k",
+    "source": "manual",
+    "notes": "Interested in founder-led AI workflow tools and operational systems"
+  },
+  {
+    "name": "Atlas Angel Group",
+    "firm": "Atlas Angel Group",
+    "contactName": "Mert",
+    "email": "mert@example.com",
+    "linkedin": "https://linkedin.com/in/mert-angel",
+    "website": "https://atlas.example",
+    "thesisTags": ["early stage", "AI", "automation"],
+    "stage": "pre-seed",
+    "geography": "Global",
+    "checkSize": "50k-100k",
+    "source": "manual",
+    "notes": "Prefers concise decks, strong founder clarity, and early traction"
+  },
+  {
+    "name": "Later Growth Fund",
+    "firm": "Later Growth Fund",
+    "contactName": "Sofia",
+    "email": "sofia@example.com",
+    "linkedin": "https://linkedin.com/in/sofia-fund",
+    "website": "https://growth.example",
+    "thesisTags": ["growth", "marketplace", "consumer"],
+    "stage": "series-a",
+    "geography": "US",
+    "checkSize": "1m-2m",
+    "source": "manual",
+    "notes": "Likely not a fit for pre-seed B2B AI"
+  }
+]

@@ -9,7 +9,7 @@ export interface SendPolicy {
 }
 
 export const defaultSendPolicy: SendPolicy = {
-  dailySendCap: 50,
+  dailySendCap: 20,
   minimumScoreToQueue: 40,
   minimumScoreToAutoDraft: 70,
   minimumScoreToAutoSend: 90,

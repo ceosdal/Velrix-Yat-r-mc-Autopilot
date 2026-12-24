@@ -288,7 +288,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
 
       processedDeliveries.push({
         investorName: record.investor.name,
-        mode: result.status,
+        mode: result.status === 'sent' ? 'send' : 'draft',
         reason,
         result: {
           id: result.id,

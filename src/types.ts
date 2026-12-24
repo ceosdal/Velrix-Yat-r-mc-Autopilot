@@ -12,11 +12,11 @@ export interface InvestorProfile {
   checkSize: string;
   source: string;
   notes: string;
-  website?: string;
-  email?: string;
-  linkedin?: string;
-  firm?: string;
-  contactName?: string;
+  website?: string | undefined;
+  email?: string | undefined;
+  linkedin?: string | undefined;
+  firm?: string | undefined;
+  contactName?: string | undefined;
 }
 
 export interface ScoredInvestor {
@@ -49,11 +49,11 @@ export interface InvestorStateRecord {
   fitReasons: string[];
   riskFlags: string[];
   status: 'new' | 'queued' | 'drafted' | 'sent' | 'replied' | 'meeting' | 'passed';
-  lastTouchedAt?: string;
-  nextStepAt?: string;
-  sequenceIndex?: number;
-  draft?: OutreachDraft;
-  notes?: string;
+  lastTouchedAt?: string | undefined;
+  nextStepAt?: string | undefined;
+  sequenceIndex?: number | undefined;
+  draft?: OutreachDraft | undefined;
+  notes?: string | undefined;
 }
 
 export interface CampaignState {

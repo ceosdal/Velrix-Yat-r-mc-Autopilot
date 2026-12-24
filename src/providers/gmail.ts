@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { createGmailDraft, sendGmailMessage } from '../google/gmail.js';
 import type { EmailMessage, SendResult } from '../email.js';
 
@@ -29,7 +31,7 @@ export class GmailProvider {
     if (!token) {
       return {
         provider: 'gmail',
-        id: `draft_${crypto.randomUUID()}`,
+        id: `draft_${randomUUID()}`,
         status: 'draft',
         message: `Draft prepared for ${message.to}`
       };

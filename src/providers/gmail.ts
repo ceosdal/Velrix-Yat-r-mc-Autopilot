@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 export interface EmailMessage {
   to: string;
   subject: string;
@@ -17,7 +19,7 @@ export class GmailProvider {
   constructor(private readonly allowSend = false) {}
 
   async createDraft(message: EmailMessage): Promise<SendResult> {
-    const id = `draft_${crypto.randomUUID()}`;
+    const id = `draft_${randomUUID()}`;
     return {
       provider: 'gmail',
       id,
@@ -38,7 +40,7 @@ export class GmailProvider {
 
     return {
       provider: 'gmail',
-      id: `sent_${crypto.randomUUID()}`,
+      id: `sent_${randomUUID()}`,
       status: 'sent',
       message: `Message sent to ${message.to}`
     };

@@ -46,12 +46,12 @@ export async function runDiscovery(
       seen.add(key);
 
       const compliance = assessDiscoveryCandidate(candidate, {
-        email: candidate.email,
         source: candidate.source,
         dataSource: candidate.source,
         publicRole: Boolean(candidate.email || candidate.website || candidate.linkedin),
         jurisdiction: target.geography.join(', '),
-        optedOut: false
+        optedOut: false,
+        ...(candidate.email ? { email: candidate.email } : {})
       });
 
       if (!compliance.eligible) continue;

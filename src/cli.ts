@@ -16,21 +16,23 @@ function printUsage(): void {
     'Velrix Investor Autopilot',
     '',
     'Commands:',
-    '  discover             Find investor candidates from public sources',
-    '  plan <input-file>    Build a ranked investor plan',
-    '  run <input-file>     Generate campaign state and save it locally',
-    '  drafts <input-file>  Show personalized drafts without saving',
-    '  gmail-auth-url       Print the Google OAuth authorization URL',
-    '  gmail-exchange <code> Exchange an OAuth code for tokens',
+    '  discover               Find investor candidates from public sources',
+    '  plan <input-file>      Build a ranked investor plan',
+    '  run <input-file>       Generate campaign state and save it locally',
+    '  drafts <input-file>    Show personalized drafts without saving',
+    '  gmail-auth-url         Print the Google OAuth authorization URL',
+    '  gmail-exchange <code>  Exchange an OAuth code for tokens',
     '',
     'Supported input formats: .json, .jsonl, .csv',
     'Default local state path: .velrix/state.json',
+    'Default investor file: data/investors.sample.json',
     '',
     'Discovery env vars:',
     '  VELRIX_THESIS, VELRIX_STAGE, VELRIX_GEO, VELRIX_CHECK, VELRIX_KEYWORDS',
     '',
     'Google env vars:',
     '  GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, GOOGLE_REFRESH_TOKEN, GOOGLE_ACCESS_TOKEN',
+    '  GOOGLE_USER_ID=me',
     '  VELRIX_ALLOW_SEND=true to allow live Gmail sending'
   ].join('\n'));
 }
@@ -90,7 +92,7 @@ async function gmailAccessToken(): Promise<string> {
 
 export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   const command = argv[0] ?? 'plan';
-  const inputPath = getInputPath(argv.slice(1)) ?? 'data/investors.json';
+  const inputPath = getInputPath(argv.slice(1)) ?? process.env.INVESTOR_DATA_PATH?.trim() ?? 'data/investors.sample.json';
   const founderName = process.env.VELRIX_FOUNDER_NAME ?? 'Ilkay';
   const baseDir = process.env.VELRIX_STATE_DIR ?? '.velrix';
   const paths = defaultStorePaths(baseDir);
@@ -168,32 +170,37 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       getAccessToken: gmailAccessToken
     });
 
-    const preview = persisted.records.slice(0, 3).map(async (record) => {
-      if (!record.investor.email || !record.draft) return null;
-      const draft = await gmail.createDraft({
+    const processedDeliveries: Array<{ investorName: string; result: { id: string; status: 'draft' | 'sent' } }> = [];
+    for (const record of persisted.records.slice(0, 3)) {
+      if (!record.investor.email || !record.draft) continue;
+
+      const result = await gmail.send({
         to: record.investor.email,
         subject: record.draft.subject,
         body: record.draft.body
       });
+
       db = recordAuditEvent(db, {
-        type: 'draft',
+        type: result.status,
         investorName: record.investor.name,
         subject: record.draft.subject,
         details: {
-          gmailDraftId: draft.id,
-          score: record.score
+          gmailMessageId: result.id,
+          score: record.score,
+          status: result.status
         }
       });
-      return draft;
-    });
 
-    await Promise.all(preview);
+      processedDeliveries.push({ investorName: record.investor.name, result });
+    }
+
     await saveDatabase(dbPaths.dbPath, db);
 
     console.log(JSON.stringify({
       statePath: path.resolve(paths.statePath),
       dbPath: path.resolve(dbPaths.dbPath),
       metrics,
+      deliveries: processedDeliveries,
       state: persisted
     }, null, 2));
     return;

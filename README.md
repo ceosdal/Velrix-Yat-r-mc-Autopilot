@@ -4,11 +4,12 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 
 ## What this repo does
 
-- Builds an investor pipeline from target lists, databases, and manual imports
+- Discovers investor candidates from public, lawfully accessible sources
 - Scores investors by thesis fit, stage fit, geography, check size, and traction fit
 - Generates personalized outreach drafts and follow-up sequences
 - Stores campaign state in a local JSON file for transparency and reproducibility
 - Produces campaign metrics for review before sending or advancing the sequence
+- Keeps compliance guardrails around opt-out, jurisdiction, and public-source rules
 
 ## Product principles
 
@@ -24,6 +25,7 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 - `lead-intake` — import and normalize investor data
 - `fit-scoring` — rank investors by relevance
 - `personalization` — generate tailored messaging
+- `discovery-runner` — search public sources for new investor candidates
 - `sequence-engine` — manage outreach and follow-ups
 - `deck-tracker` — track which version of the deck was sent
 - `pipeline` — manage status from prospecting to meeting
@@ -31,7 +33,7 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 
 ## Current workflow
 
-1. Read a CSV, JSON, or JSONL investor list
+1. Run discovery against public sources
 2. Score every investor and rank the list
 3. Generate a tailored email draft per investor
 4. Write the current campaign state to `.velrix/state.json`
@@ -40,10 +42,20 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 ## Commands
 
 ```bash
-npm run plan -- data/investors.example.json
-npm run drafts -- data/investors.example.json
-npm run run -- data/investors.example.json
+npm run discover
+npm run plan -- data/investors.sample.json
+npm run drafts -- data/investors.sample.json
+npm run run -- data/investors.sample.json
 ```
+
+## Discovery env vars
+
+- `VELRIX_THESIS` — comma-separated thesis keywords
+- `VELRIX_STAGE` — comma-separated stage filters
+- `VELRIX_GEO` — comma-separated geography filters
+- `VELRIX_CHECK` — comma-separated check-size filters
+- `VELRIX_KEYWORDS` — extra search keywords
+- `VELRIX_FOUNDER_NAME` — founder name used in drafts
 
 ## Input format
 

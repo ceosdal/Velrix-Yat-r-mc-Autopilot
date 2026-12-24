@@ -12,6 +12,7 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 - Produces campaign metrics for review before sending or advancing the sequence
 - Keeps compliance guardrails around opt-out, jurisdiction, and public-source rules
 - Supports Google OAuth and Gmail API draft/send flows when configured
+- Auto-sends only to allowlisted recipients, with a configurable daily cap
 
 ## Product principles
 
@@ -43,7 +44,12 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 3. Generate a tailored email draft per investor
 4. Write the current campaign state to `.velrix/state.json`
 5. Write audits to `.velrix/db.json`
-6. Review metrics and drafts before connecting any live send provider
+6. Auto-send only when all of these are true:
+   - `VELRIX_ALLOW_SEND=true`
+   - the recipient is on your allowlist
+   - the score meets the auto-send threshold
+   - the daily cap has not been reached
+7. Otherwise create a Gmail draft instead of sending
 
 ## Commands
 
@@ -76,7 +82,23 @@ The default investor file is `data/investors.sample.json`. You can also override
 - `GOOGLE_REFRESH_TOKEN`
 - `GOOGLE_ACCESS_TOKEN`
 - `GOOGLE_USER_ID` (use `me` for the signed-in account)
-- `VELRIX_ALLOW_SEND=true` to allow live Gmail sending
+- `VELRIX_ALLOW_SEND=true` enables live Gmail sending, but only for allowlisted recipients
+- `VELRIX_ALLOWLIST_PATH=data/send-allowlist.sample.json`
+- `VELRIX_MAX_AUTO_SENDS_PER_DAY=20`
+
+## Safe send allowlist format
+
+`data/send-allowlist.sample.json` shows the expected structure:
+
+```json
+{
+  "emails": [],
+  "domains": [],
+  "sources": []
+}
+```
+
+Add real emails, domains, or source labels to your own allowlist file, then point `VELRIX_ALLOWLIST_PATH` at it.
 
 ## Input format
 

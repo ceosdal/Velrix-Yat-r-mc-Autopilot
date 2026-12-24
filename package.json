@@ -15,8 +15,9 @@
     "drafts": "tsx src/index.ts drafts",
     "gmail-auth-url": "tsx src/index.ts gmail-auth-url",
     "gmail-exchange": "tsx src/index.ts gmail-exchange",
-    "lint": "eslint .",
-    "test": "vitest run"
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check": "npm run build && npm run lint && npm test"
   },
   "dependencies": {
     "zod": "^3.24.2"

@@ -49,12 +49,14 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 
 ```bash
 npm run discover
-npm run plan -- data/investors.sample.json
-npm run drafts -- data/investors.sample.json
-npm run run -- data/investors.sample.json
+npm run plan
+npm run drafts
+npm run run
 npm run gmail-auth-url
 npm run gmail-exchange -- <authorization_code>
 ```
+
+The default investor file is `data/investors.sample.json`. You can also override it with `INVESTOR_DATA_PATH`.
 
 ## Discovery env vars
 
@@ -72,7 +74,7 @@ npm run gmail-exchange -- <authorization_code>
 - `GOOGLE_REDIRECT_URI`
 - `GOOGLE_REFRESH_TOKEN`
 - `GOOGLE_ACCESS_TOKEN`
-- `GOOGLE_USER_ID`
+- `GOOGLE_USER_ID` (use `me` for the signed-in account)
 - `VELRIX_ALLOW_SEND=true` to allow live Gmail sending
 
 ## Input format

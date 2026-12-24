@@ -40,7 +40,8 @@ function parseCsv(raw: string): Record<string, string>[] {
   const lines = raw.split(/\r?\n/).filter(Boolean);
   if (lines.length === 0) return [];
 
-  const headers = splitCsvLine(lines[0]).map((header) => header.trim());
+  const firstLine = lines[0]!;
+  const headers = splitCsvLine(firstLine).map((header) => header.trim());
   return lines.slice(1).map((line) => {
     const values = splitCsvLine(line);
     const record: Record<string, string> = {};

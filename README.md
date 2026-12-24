@@ -6,10 +6,9 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 
 - Builds an investor pipeline from target lists, databases, and manual imports
 - Scores investors by thesis fit, stage fit, geography, check size, and traction fit
-- Generates highly personalized outreach drafts
-- Schedules follow-up sequences with controlled pacing
-- Tracks replies, meetings, deck sends, and next actions
-- Keeps fundraising organized in one operating system
+- Generates personalized outreach drafts and follow-up sequences
+- Stores campaign state in a local JSON file for transparency and reproducibility
+- Produces campaign metrics for review before sending or advancing the sequence
 
 ## Product principles
 
@@ -30,15 +29,38 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 - `pipeline` — manage status from prospecting to meeting
 - `reporting` — monitor reply rates, meetings, and conversion
 
-## First implementation target
+## Current workflow
 
-A TypeScript service that can:
+1. Read a CSV, JSON, or JSONL investor list
+2. Score every investor and rank the list
+3. Generate a tailored email draft per investor
+4. Write the current campaign state to `.velrix/state.json`
+5. Review metrics and drafts before connecting any live send provider
 
-1. Read a CSV or JSON investor list
-2. Score every investor
-3. Produce a customized email draft per investor
-4. Create a follow-up plan
-5. Store outcomes in a structured local database
+## Commands
+
+```bash
+npm run plan -- data/investors.example.json
+npm run drafts -- data/investors.example.json
+npm run run -- data/investors.example.json
+```
+
+## Input format
+
+Each investor record can include:
+
+- `name`
+- `firm`
+- `contactName`
+- `email`
+- `linkedin`
+- `website`
+- `thesisTags`
+- `stage`
+- `geography`
+- `checkSize`
+- `source`
+- `notes`
 
 ## Notes
 

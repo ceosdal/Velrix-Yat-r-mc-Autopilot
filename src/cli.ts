@@ -217,7 +217,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
 
     const processedDeliveries: DeliverySummary[] = [];
 
-    for (const record of persisted.records.slice(0, dailyCap)) {
+    for (const record of persisted.records) {
       if (!record.investor.email || !record.draft) continue;
 
       const recipientSignals = {

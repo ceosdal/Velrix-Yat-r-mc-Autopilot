@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Example Investor",
+    "firm": "Example Ventures",
+    "contactName": "Jane Doe",
+    "email": "jane@example.com",
+    "linkedin": "https://www.linkedin.com/in/example",
+    "website": "https://example.com",
+    "thesisTags": ["ai", "enterprise", "workflow"],
+    "stage": "seed",
+    "geography": "europe",
+    "checkSize": "100k-250k",
+    "source": "manual-import",
+    "notes": "Sample record for local testing only"
+  }
+]

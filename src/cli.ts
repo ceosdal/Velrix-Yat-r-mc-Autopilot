@@ -6,6 +6,7 @@ import { buildCampaignPlan, buildCampaignState } from './engine.js';
 import { runDiscovery } from './discovery-runner.js';
 import { calculateCampaignMetrics } from './reporting.js';
 import { defaultStorePaths, loadCampaignState, saveCampaignState } from './store.js';
+import { defaultDbPaths, loadDatabase, recordAuditEvent, saveDatabase, setCampaignState } from './db.js';
 import { GmailProvider } from './providers/gmail.js';
 import { type DiscoveryTarget } from './discovery.js';
 import { buildGoogleAuthUrl, exchangeGoogleCodeForToken, refreshGoogleAccessToken } from './google/auth.js';
@@ -93,6 +94,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   const founderName = process.env.VELRIX_FOUNDER_NAME ?? 'Ilkay';
   const baseDir = process.env.VELRIX_STATE_DIR ?? '.velrix';
   const paths = defaultStorePaths(baseDir);
+  const dbPaths = defaultDbPaths(baseDir);
 
   if (command === '--help' || command === '-h' || command === 'help') {
     printUsage();
@@ -145,6 +147,19 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   if (command === 'run') {
     const state = buildCampaignState(investors, founderName);
     await saveCampaignState(paths.statePath, state);
+
+    let db = await loadDatabase(dbPaths.dbPath);
+    db = setCampaignState(db, state);
+    db = recordAuditEvent(db, {
+      type: 'note',
+      investorName: founderName,
+      subject: 'Campaign run initialized',
+      details: {
+        inputPath,
+        totalInvestors: state.totalInvestors
+      }
+    });
+
     const persisted = await loadCampaignState(paths.statePath);
     const metrics = calculateCampaignMetrics(persisted);
     const gmail = new GmailProvider({
@@ -155,17 +170,29 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
 
     const preview = persisted.records.slice(0, 3).map(async (record) => {
       if (!record.investor.email || !record.draft) return null;
-      return gmail.createDraft({
+      const draft = await gmail.createDraft({
         to: record.investor.email,
         subject: record.draft.subject,
         body: record.draft.body
       });
+      db = recordAuditEvent(db, {
+        type: 'draft',
+        investorName: record.investor.name,
+        subject: record.draft.subject,
+        details: {
+          gmailDraftId: draft.id,
+          score: record.score
+        }
+      });
+      return draft;
     });
 
     await Promise.all(preview);
+    await saveDatabase(dbPaths.dbPath, db);
 
     console.log(JSON.stringify({
       statePath: path.resolve(paths.statePath),
+      dbPath: path.resolve(dbPaths.dbPath),
       metrics,
       state: persisted
     }, null, 2));

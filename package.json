@@ -9,6 +9,7 @@
     "dev": "tsx src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
+    "discover": "tsx src/index.ts discover",
     "plan": "tsx src/index.ts plan",
     "run": "tsx src/index.ts run",
     "drafts": "tsx src/index.ts drafts",

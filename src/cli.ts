@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import { loadInvestorProfiles } from './importers.js';
@@ -99,7 +100,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
   }
 
   if (command === 'gmail-auth-url') {
-    const authUrl = buildGoogleAuthUrl(googleConfig(), crypto.randomUUID());
+    const authUrl = buildGoogleAuthUrl(googleConfig(), randomUUID());
     console.log(authUrl);
     return;
   }

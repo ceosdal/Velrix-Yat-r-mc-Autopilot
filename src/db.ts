@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import { readJsonFile, toIsoDate, writeJsonFile } from './utils.js';
@@ -55,7 +56,7 @@ export function recordAuditEvent(
     ...db,
     auditLog: [
       {
-        id: `evt_${crypto.randomUUID()}`,
+        id: `evt_${randomUUID()}`,
         createdAt: toIsoDate(),
         ...event
       },

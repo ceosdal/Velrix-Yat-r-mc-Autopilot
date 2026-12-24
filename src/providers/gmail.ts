@@ -11,8 +11,8 @@ export interface GmailProviderOptions {
 
 export class GmailProvider {
   private readonly allowSend: boolean;
-  private readonly userId?: string;
-  private readonly getAccessToken?: () => Promise<string> | string;
+  private readonly userId: string | undefined;
+  private readonly getAccessToken: (() => Promise<string> | string) | undefined;
 
   constructor(options: GmailProviderOptions = {}) {
     this.allowSend = options.allowSend ?? false;
@@ -26,6 +26,10 @@ export class GmailProvider {
     return token.trim() ? token : null;
   }
 
+  private buildApiConfig(accessToken: string): { accessToken: string; userId?: string } {
+    return this.userId ? { accessToken, userId: this.userId } : { accessToken };
+  }
+
   async createDraft(message: EmailMessage): Promise<SendResult> {
     const token = await this.resolveAccessToken();
     if (!token) {
@@ -37,13 +41,7 @@ export class GmailProvider {
       };
     }
 
-    return createGmailDraft(
-      {
-        accessToken: token,
-        userId: this.userId
-      },
-      message
-    );
+    return createGmailDraft(this.buildApiConfig(token), message);
   }
 
   async send(message: EmailMessage): Promise<SendResult> {
@@ -61,12 +59,6 @@ export class GmailProvider {
       throw new Error('Gmail send requested but no Google access token is configured.');
     }
 
-    return sendGmailMessage(
-      {
-        accessToken: token,
-        userId: this.userId
-      },
-      message
-    );
+    return sendGmailMessage(this.buildApiConfig(token), message);
   }
 }

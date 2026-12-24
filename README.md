@@ -8,8 +8,10 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 - Scores investors by thesis fit, stage fit, geography, check size, and traction fit
 - Generates personalized outreach drafts and follow-up sequences
 - Stores campaign state in a local JSON file for transparency and reproducibility
+- Persists campaign audits in a local database file
 - Produces campaign metrics for review before sending or advancing the sequence
 - Keeps compliance guardrails around opt-out, jurisdiction, and public-source rules
+- Supports Google OAuth and Gmail API draft/send flows when configured
 
 ## Product principles
 
@@ -30,6 +32,9 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 - `deck-tracker` — track which version of the deck was sent
 - `pipeline` — manage status from prospecting to meeting
 - `reporting` — monitor reply rates, meetings, and conversion
+- `google/auth` — Google OAuth token exchange and refresh
+- `google/gmail` — Gmail draft and send API helpers
+- `db` — local campaign database and audit log
 
 ## Current workflow
 
@@ -37,7 +42,8 @@ Automated investor discovery, qualification, personalized outreach, and follow-u
 2. Score every investor and rank the list
 3. Generate a tailored email draft per investor
 4. Write the current campaign state to `.velrix/state.json`
-5. Review metrics and drafts before connecting any live send provider
+5. Write audits to `.velrix/db.json`
+6. Review metrics and drafts before connecting any live send provider
 
 ## Commands
 
@@ -46,6 +52,8 @@ npm run discover
 npm run plan -- data/investors.sample.json
 npm run drafts -- data/investors.sample.json
 npm run run -- data/investors.sample.json
+npm run gmail-auth-url
+npm run gmail-exchange -- <authorization_code>
 ```
 
 ## Discovery env vars
@@ -56,6 +64,16 @@ npm run run -- data/investors.sample.json
 - `VELRIX_CHECK` — comma-separated check-size filters
 - `VELRIX_KEYWORDS` — extra search keywords
 - `VELRIX_FOUNDER_NAME` — founder name used in drafts
+
+## Google / Gmail env vars
+
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `GOOGLE_REDIRECT_URI`
+- `GOOGLE_REFRESH_TOKEN`
+- `GOOGLE_ACCESS_TOKEN`
+- `GOOGLE_USER_ID`
+- `VELRIX_ALLOW_SEND=true` to allow live Gmail sending
 
 ## Input format
 

@@ -164,9 +164,10 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
 
     const persisted = await loadCampaignState(paths.statePath);
     const metrics = calculateCampaignMetrics(persisted);
+    const googleUserId = process.env.GOOGLE_USER_ID?.trim();
     const gmail = new GmailProvider({
       allowSend: process.env.VELRIX_ALLOW_SEND === 'true',
-      userId: process.env.GOOGLE_USER_ID?.trim() || undefined,
+      ...(googleUserId ? { userId: googleUserId } : {}),
       getAccessToken: gmailAccessToken
     });
 

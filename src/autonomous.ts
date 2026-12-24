@@ -1,7 +1,7 @@
 import { buildInvestorPlan } from './planner.js';
 import { composeOutreach } from './messaging/composer.js';
 import { defaultSequence } from './sequence.js';
-import type { InvestorProfile, CampaignState } from './types.js';
+import type { CampaignState, InvestorProfile, InvestorStateRecord } from './types.js';
 
 export interface AutonomousRunResult {
   state: CampaignState;
@@ -10,16 +10,20 @@ export interface AutonomousRunResult {
 
 export function runAutonomousCampaign(investors: InvestorProfile[], founderName = 'Ilkay'): AutonomousRunResult {
   const plan = buildInvestorPlan(investors);
-  const records = plan.rankedInvestors.map((entry, index) => ({
-    investor: entry.investor,
-    score: entry.score,
-    fitReasons: entry.fitReasons,
-    riskFlags: entry.riskFlags,
-    status: entry.score >= 40 ? 'queued' : 'new',
-    sequenceIndex: index,
-    draft: composeOutreach(entry.investor, entry, founderName),
-    notes: entry.nextAction
-  }));
+  const records: InvestorStateRecord[] = plan.rankedInvestors.map((entry, index) => {
+    const status: InvestorStateRecord['status'] = entry.score >= 40 ? 'queued' : 'new';
+
+    return {
+      investor: entry.investor,
+      score: entry.score,
+      fitReasons: entry.fitReasons,
+      riskFlags: entry.riskFlags,
+      status,
+      sequenceIndex: index,
+      draft: composeOutreach(entry.investor, entry, founderName),
+      notes: entry.nextAction
+    };
+  });
 
   return {
     state: {

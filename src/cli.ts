@@ -181,7 +181,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       });
 
       db = recordAuditEvent(db, {
-        type: result.status,
+        type: result.status === 'sent' ? 'send' : 'draft',
         investorName: record.investor.name,
         subject: record.draft.subject,
         details: {
